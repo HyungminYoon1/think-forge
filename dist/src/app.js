@@ -714,7 +714,8 @@ $("difficulty").onchange = () => {
   start(freshSeed());
 };
 $("new-session").onclick = () => start(freshSeed());
-$("apply-seed").onclick = () => {
+$("seed-form").onsubmit = (event) => {
+  event.preventDefault();
   try {
     start($("seed").value);
   } catch (e) {

@@ -62,7 +62,8 @@ test('edge-browser: IME event fixture ignored, normal Enter submits; cancelled c
 test('edge-browser: invalid code preserves challenge, ten skips finish once with hidden feedback',async t=>{
   const p=await fresh(t);await p.locator('[data-mode="challenge"]').click();
   const before=await p.locator('#question-text').textContent();
-  await p.locator('#seed').fill('bad code!');await p.locator('#apply-seed').click();assert.equal(await p.locator('#question-text').textContent(),before);
+  await p.locator('#seed').fill('bad code!');await p.locator('#seed').press('Enter');
+  assert.match(await p.locator('#notice').innerText(),/도전 코드/);assert.equal(await p.locator('#question-text').textContent(),before);
   for(let i=0;i<10;i++){await p.locator('#skip').click();if(i<9){assert.equal(await p.locator('#explanation').isHidden(),true);await p.locator('#next').click();}}
   assert.equal(await p.locator('#session-result > details').count(),10);assert.match(await p.locator('#session-result').textContent(),/건너뜀 10/);
   const own=await p.evaluate(k=>localStorage.getItem(k),key);

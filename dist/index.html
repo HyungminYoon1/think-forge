@@ -65,13 +65,13 @@
           </button>
         </div>
         <label for="seed">도전 코드</label>
-        <div class="seed-row">
-          <input id="seed" maxlength="40" aria-describedby="seed-help" /><button
-            id="apply-seed"
+        <form id="seed-form" class="seed-row">
+          <input id="seed" enterkeyhint="go" maxlength="40" aria-describedby="seed-help" /><button
+            id="apply-seed" type="submit"
           >
             적용
           </button>
-        </div>
+        </form>
         <small id="seed-help"
           >같은 코드·범주·단계는 같은 문제를 만듭니다.</small
         ><button id="new-session" class="new-session">새 문제로 시작</button>

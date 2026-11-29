@@ -145,7 +145,7 @@ async function app(t, saved) {
     },
     seed: (value = "smoke") => {
       els.get("seed").value = value;
-      els.get("apply-seed").click();
+      els.get("seed-form").onsubmit({preventDefault() {}});
     },
     answer: (value) => {
       els.get("answer").value = value;
