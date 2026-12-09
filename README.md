@@ -1,7 +1,5 @@
 # THINK FORGE — 수학·컴퓨터과학 문제은행
 
-> 배포 단계 안내(2026-10-09): 로컬 검토 후 사용자의 공개 배포 승인을 받았습니다. 아래 LOCAL ONLY/NOT_RUN은 배포 전 검토 기록입니다. 승인 후 실제 공개 결과는 [통합 배포 검증](https://github.com/HyungminYoon1/web-lab/blob/main/docs/verification.md)의 최신 배포 절에서 따로 확인합니다.
-
 [사이트 열기](https://hyungminyoon1.github.io/think-forge/)
 
 은행 v2는 수학 8개·컴퓨터과학 8개 범주의 **48개 문제군**을 제공합니다. 수학·대학 전공 연습용이며 실제 수능 기출이나 검증된 수능 난이도를 뜻하지 않습니다. 41개 자체 제작 문제군과 7개 출처 표시 번안 문제군을 구분합니다. 숫자·보기·단계 변형은 별도 문제군으로 세지 않습니다.
@@ -68,6 +66,6 @@ npm run check
 - [결정 기록](docs/decisions.md)
 - [추론 도전의 개념 출처](docs/learning-provenance.md)
 - [검증 기록](docs/verification.md)
-- [v2 로컬 검증 및 브라우저 smoke 인계](docs/verification-v2.md)
-- [리뷰 개선·문제군 검토·브라우저 인계](docs/review-improvements.md)
+- [문제은행과 브라우저 검증 기록](docs/verification-v2.md)
+- [문제군 검토와 개선 내역](docs/review-improvements.md)
 - [전체 사용자 랭킹 서버 제안](docs/leaderboard-proposal.md)
