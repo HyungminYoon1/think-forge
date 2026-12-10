@@ -105,7 +105,8 @@ async function app(t, saved) {
     setItem: (key, v) => store.set(key, v),
     removeItem: (key) => store.delete(key),
   });
-  install("addEventListener", () => {});
+  const lifecycle = new Map();
+  install("addEventListener", (name, listener) => lifecycle.set(name, listener));
   install("setInterval", (fn) => {
     intervals.set(++tick, fn);
     return tick;
@@ -134,6 +135,8 @@ async function app(t, saved) {
     el: (id) => els.get(id),
     record: () => store.has("think-forge-v1") ? JSON.parse(store.get("think-forge-v1")) : null,
     store,
+    pageEvent: (name, persisted) => lifecycle.get(name)?.({ persisted }),
+    subject: (name) => subjects.find(b => b.dataset.subject === name).click(),
     mode: (mode) => modes.find((b) => b.dataset.mode === mode).click(),
     topic: (value) => {
       els.get("topic").value = value;
@@ -477,6 +480,26 @@ test("edge: detached choice from an old question cannot answer the new question"
   const before = a.record(); oldChoice.click();
   assert.deepEqual(a.record(), before, "late old choice must not submit a new condition");
   assert.equal(a.el("submit").disabled, false);
+});
+
+test("current exam controls and history restoration preserve the question and absolute deadline", async t => {
+  const a = await app(t);
+  a.mode("challenge"); a.seed("study-break");
+  a.el("skip").click(); a.el("next").click();
+  a.mode("challenge"); a.subject("math");
+  assert.equal(a.el("seed").value, "study-break");
+  assert.match(a.el("question-number").textContent, /02$/);
+  a.pageEvent("pagehide", true); a.advance(5000); a.pageEvent("pageshow", true);
+  assert.equal(a.el("session-label").textContent, "39:55");
+  assert.equal(a.intervals.size, 1);
+  a.advance(1000); a.tick();
+  assert.equal(a.el("session-label").textContent, "39:54");
+  a.pageEvent("pagehide", true); a.advance(40 * 60000); a.pageEvent("pageshow", true);
+  assert.equal(a.el("session-label").textContent, "세션 완료");
+  assert.equal(a.intervals.size, 0);
+  const result = a.el("session-result").textContent;
+  a.pageEvent("pageshow", true);
+  assert.equal(a.el("session-result").textContent, result);
 });
 
 test("edge: queued timer from cancelled challenge cannot finish a learning session", async (t) => {

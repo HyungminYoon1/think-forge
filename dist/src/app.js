@@ -612,6 +612,15 @@ function finish(title) {
   $("session-label").textContent = "세션 완료";
   stats();
 }
+function updateChallengeClock(thisGeneration) {
+  if (thisGeneration !== generation || mode !== "challenge" || finished) return;
+  const seconds = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+  $("session-label").textContent =
+    String(Math.floor(seconds / 60)).padStart(2, "0") +
+    ":" +
+    String(seconds % 60).padStart(2, "0");
+  if (!seconds) finish("도전 시간이 끝났습니다.");
+}
 function start(nextSeed = seed) {
   const validatedSeed = cleanSeed(nextSeed);
   const thisGeneration = ++generation;
@@ -651,15 +660,7 @@ function start(nextSeed = seed) {
         ? "오답 복습 · 저장 당시 버전"
         : `${challengeMinutes(level)}:00`;
   if (mode === "challenge") {
-    timer = setInterval(() => {
-      if (thisGeneration !== generation || mode !== "challenge" || finished) return;
-      const seconds = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
-      $("session-label").textContent =
-        String(Math.floor(seconds / 60)).padStart(2, "0") +
-        ":" +
-        String(seconds % 60).padStart(2, "0");
-      if (!seconds) finish("도전 시간이 끝났습니다.");
-    }, 250);
+    timer = setInterval(() => updateChallengeClock(thisGeneration), 250);
   }
 }
 $("submit").onclick = () => answer($("answer").value);
@@ -692,6 +693,7 @@ $("reasoning-panel").ontoggle = () => {
 document.querySelectorAll("[data-subject]").forEach(
   (b) =>
     (b.onclick = () => {
+      if (b.dataset.subject === subject && !finished) return;
       subject = b.dataset.subject;
       topic = subject === "math" ? "math-mix" : "cs-mix";
       topics();
@@ -701,6 +703,7 @@ document.querySelectorAll("[data-subject]").forEach(
 document.querySelectorAll("[data-mode]").forEach(
   (b) =>
     (b.onclick = () => {
+      if (b.dataset.mode === mode && !finished) return;
       mode = b.dataset.mode;
       start(freshSeed());
     }),
@@ -800,4 +803,9 @@ tool(
 );
 topics();
 start();
-addEventListener("pagehide", () => clearInterval(timer));
+addEventListener("pagehide", event => {
+  if (!event.persisted) clearInterval(timer);
+});
+addEventListener("pageshow", event => {
+  if (event.persisted) updateChallengeClock(generation);
+});
