@@ -545,3 +545,53 @@ test("edge: cancelled clear and denied clear preserve durable own and sibling by
   assert.equal(a.store.get(PROGRESS_KEY), summaryBefore);
   assert.match(a.el("notice").textContent, /일부 기록/);
 });
+
+test("each answer and hint starts from the latest cumulative record", async t => {
+  const ui = await app(t);
+  const key = "think-forge-v1";
+  ui.store.set(key, JSON.stringify({xp: 18, answered: 3, correct: 1, mistakes: [], topics: {}}));
+  ui.el("skip").click();
+  assert.equal(ui.record().answered, 4);
+  assert.equal(ui.record().xp, 20);
+  ui.el("next").click();
+  ui.store.set(key, JSON.stringify({xp: 0, answered: 0, correct: 0, mistakes: [], topics: {}}));
+  ui.el("hint").click();
+  assert.equal(ui.record().answered, 0);
+  assert.equal(ui.record().mistakes.length, 0);
+});
+
+test("declining a new exam keeps the question, answer and original deadline", async t => {
+  const a = await app(t);
+  a.mode("challenge");
+  a.el("skip").click(); a.el("next").click();
+  const code = a.el("seed").value;
+  a.el("answer").value = "32";
+  let prompts = 0;
+  globalThis.confirm = () => { prompts++; return false; };
+  a.advance(30000); a.tick();
+  a.level(1);
+  assert.equal(a.el("difficulty").value, "4");
+  a.topic("cs-mix"); a.mode("learn"); a.subject("cs"); a.seed("replacement");
+  a.el("new-session").click(); a.el("daily").click();
+  assert.equal(prompts, 7);
+  assert.equal(a.el("question-number").textContent, "QUESTION 02");
+  assert.equal(a.el("answer").value, "32");
+  assert.equal(a.el("seed").value, code);
+  a.advance(10000); a.tick();
+  assert.equal(a.el("session-label").textContent, "39:20");
+});
+
+test("a failed write must not let a later hint overwrite another tab's recovery", async t => {
+  const a = await app(t);
+  const key = "think-forge-v1";
+  const write = globalThis.localStorage.setItem;
+  globalThis.localStorage.setItem = () => { throw Error("test quota"); };
+  a.el("skip").click();
+  globalThis.localStorage.setItem = write;
+  const newer = JSON.stringify({xp: 85, answered: 12, correct: 9, mistakes: [], topics: {}});
+  a.store.set(key, newer);
+  a.el("next").click();
+  a.el("hint").click();
+  assert.equal(a.store.get(key), newer);
+  assert.match(a.el("notice").textContent, /내보내기/);
+});

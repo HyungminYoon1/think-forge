@@ -31,14 +31,10 @@ const blank = () => ({
   mistakes: [],
   achievements: loadAchievements(null),
 });
-let saved = loadLocal(KEY, null),
-  record = blank();
-if (
-  saved &&
-  typeof saved === "object" &&
-  Number.isFinite(saved.xp) &&
-  Array.isArray(saved.mistakes)
-) {
+function readRecord() {
+  const saved = loadLocal(KEY, null);
+  const record = blank();
+  if (!saved || !Number.isFinite(saved.xp) || !Array.isArray(saved.mistakes)) return record;
   record.xp = Math.max(0, Math.min(1e9, saved.xp));
   record.answered = Math.max(0, Number(saved.answered) || 0);
   record.correct = Math.max(0, Number(saved.correct) || 0);
@@ -47,7 +43,9 @@ if (
   // Preserve all prior data, including unsupported records for export/recovery.
   record.mistakes = saved.mistakes;
   record.achievements = loadAchievements(saved.achievements);
+  return record;
 }
+let record = readRecord(), unsavedBase = null;
 let subject = "math",
   topic = "math-mix",
   level = 4,
@@ -65,6 +63,32 @@ let subject = "math",
   reviewQueue = [],
   deadline = 0;
 let generation = 0;
+function withRecordLock(action) {
+  const locks = globalThis.navigator?.locks;
+  return locks ? locks.request(KEY, action) : action();
+}
+
+// Apply one operation to the latest cumulative record. The exam session is tab-local.
+function changeRecord(edit) {
+  return withRecordLock(() => {
+    const latest = readRecord();
+    if (!unsavedBase) record = structuredClone(latest);
+    edit(record);
+    if (unsavedBase && JSON.stringify(latest) !== JSON.stringify(unsavedBase)) {
+      announce("다른 탭의 기록을 보호하려고 저장을 멈췄습니다. 이 탭의 기록은 내보내기로 보관하세요.");
+    } else {
+      const summarize = record.achievements.families.length > latest.achievements.families.length;
+      unsavedBase = persist({ summarize }) ? null : latest;
+    }
+    stats();
+  });
+}
+addEventListener("storage", event => {
+  if (!unsavedBase && (event.key === KEY || event.key === null)) {
+    record = readRecord();
+    stats();
+  }
+});
 function persist({ summarize = false } = {}) {
   if (!saveLocal(KEY, record)) {
     announce("기록을 저장할 수 없습니다. 이번 세션은 계속 진행할 수 있습니다.");
@@ -466,25 +490,27 @@ function answer(value) {
     status: value === null ? "건너뜀" : correct ? "정답" : "오답",
     reasoning,
   });
-  record.answered++;
-  record.correct += correct ? 1 : 0;
-  record.xp = Math.min(1e9, record.xp + (correct ? 10 + current.level * 3 : 2));
-  const completedBefore = record.achievements.families.length;
-  record.achievements = recordAttempt(record.achievements, current, {
-    correct, aided: aided || $("reasoning-panel").open || reasoning.attempted > 0, review: mode === "review",
+  const question = current, review = mode === "review";
+  const usedHelp = aided || $("reasoning-panel").open || reasoning.attempted > 0;
+  changeRecord(record => {
+    record.answered++;
+    record.correct += correct ? 1 : 0;
+    record.xp = Math.min(1e9, record.xp + (correct ? 10 + question.level * 3 : 2));
+    record.achievements = recordAttempt(record.achievements, question, {
+      correct, aided: usedHelp, review,
+    });
+    if (record.achievements.seen.length >= EVIDENCE_LIMIT)
+      announce("독립 완료 판정 한도 1,000개 조건입니다. XP·오답 기록은 계속 저장합니다.");
+    const t = record.topics[question.topic] || { total: 0, correct: 0 };
+    t.total++;
+    t.correct += correct ? 1 : 0;
+    record.topics[question.topic] = t;
+    if (!correct && record.mistakes.length >= 200)
+      announce(
+        "오답 보관 한도 200개입니다. 기존 기록은 유지합니다. 내보내기 또는 복습 후 새 오답을 저장할 수 있습니다.",
+      );
+    record.mistakes = updateMistakes(record.mistakes, question, correct);
   });
-  if (record.achievements.seen.length >= EVIDENCE_LIMIT)
-    announce("독립 완료 판정 한도 1,000개 조건입니다. XP·오답 기록은 계속 저장합니다.");
-  const t = record.topics[current.topic] || { total: 0, correct: 0 };
-  t.total++;
-  t.correct += correct ? 1 : 0;
-  record.topics[current.topic] = t;
-  if (!correct && record.mistakes.length >= 200)
-    announce(
-      "오답 보관 한도 200개입니다. 기존 기록은 유지합니다. 내보내기 또는 복습 후 새 오답을 저장할 수 있습니다.",
-    );
-  record.mistakes = updateMistakes(record.mistakes, current, correct);
-  persist({ summarize: record.achievements.families.length > completedBefore });
   $("feedback").className =
     "feedback " + (mode === "challenge" ? "" : correct ? "correct" : "wrong");
   $("feedback").textContent =
@@ -597,8 +623,7 @@ function finish(title) {
       if (task) details.append(task);
       details.ontoggle = () => {
         if (!details.open) return;
-        record.achievements = recordAttempt(record.achievements, entry.question, { aided: true });
-        persist();
+        markQuestionAided(entry.question);
       };
       $("session-result").append(details);
     }
@@ -684,16 +709,29 @@ $("hint").onclick = () => {
 function markAided() {
   if (answered || finished || aided) return;
   aided = true;
-  record.achievements = recordAttempt(record.achievements, current, { aided: true });
-  persist();
+  markQuestionAided(current);
+}
+function markQuestionAided(question) {
+  changeRecord(record => {
+    record.achievements = recordAttempt(record.achievements, question, { aided: true });
+  });
 }
 $("reasoning-panel").ontoggle = () => {
   if ($("reasoning-panel").open) markAided();
 };
+function canRestart() {
+  if (mode !== "challenge" || finished) return true;
+  if (confirm("진행 중인 시험을 끝내고 새로 시작할까요? 작성 중인 답안과 남은 시험 시간은 복원할 수 없습니다.")) return true;
+  $("difficulty").value = String(level);
+  $("topic").value = topic;
+  $("seed").value = seed;
+  return false;
+}
 document.querySelectorAll("[data-subject]").forEach(
   (b) =>
     (b.onclick = () => {
       if (b.dataset.subject === subject && !finished) return;
+      if (!canRestart()) return;
       subject = b.dataset.subject;
       topic = subject === "math" ? "math-mix" : "cs-mix";
       topics();
@@ -704,28 +742,33 @@ document.querySelectorAll("[data-mode]").forEach(
   (b) =>
     (b.onclick = () => {
       if (b.dataset.mode === mode && !finished) return;
+      if (!canRestart()) return;
       mode = b.dataset.mode;
       start(freshSeed());
     }),
 );
 $("topic").onchange = () => {
+  if (!canRestart()) return;
   topic = $("topic").value;
   start(freshSeed());
 };
 $("difficulty").onchange = () => {
+  if (!canRestart()) return;
   level = Number($("difficulty").value);
   start(freshSeed());
 };
-$("new-session").onclick = () => start(freshSeed());
+$("new-session").onclick = () => { if (canRestart()) start(freshSeed()); };
 $("seed-form").onsubmit = (event) => {
   event.preventDefault();
   try {
-    start($("seed").value);
+    const next = cleanSeed($("seed").value);
+    if (canRestart()) start(next);
   } catch (e) {
     announce(e.message);
   }
 };
 $("daily").onclick = () => {
+  if (!canRestart()) return;
   mode = "challenge";
   start("daily-" + new Date().toLocaleDateString("sv-SE"));
 };
@@ -760,12 +803,17 @@ $("clear").onclick = () => {
       "이 브라우저의 학습 기록과 오답을 삭제할까요? 내보낸 파일은 유지됩니다.",
     )
   ) {
-    record = blank();
-    // Only remove this service's summary; other services share the origin.
-    const stored = saveLocal(KEY, record);
-    const cleared = stored && clearProgress();
-    start(freshSeed());
-    announce(stored && cleared ? "기록을 삭제했습니다." : "일부 기록을 삭제하지 못했습니다. 브라우저 저장 설정을 확인하세요.");
+    withRecordLock(() => {
+      const empty = blank();
+      const stored = saveLocal(KEY, empty);
+      const cleared = stored && clearProgress();
+      if (stored) {
+        record = empty;
+        unsavedBase = null;
+        start(freshSeed());
+      }
+      announce(stored && cleared ? "기록을 삭제했습니다." : "일부 기록을 삭제하지 못했습니다. 브라우저 저장 설정을 확인하세요.");
+    });
   }
 };
 tool(
@@ -791,6 +839,7 @@ tool(
     )
       throw Error("Invalid configuration");
     const next = cleanSeed(input.seed);
+    if (!canRestart()) return { cancelled: true };
     topic = input.topic;
     subject = TOPICS[topic].subject;
     level = input.difficulty;
