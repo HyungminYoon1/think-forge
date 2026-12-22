@@ -83,6 +83,10 @@
           ><span id="session-label">학습 모드 · 은행 v2</span>
         </div>
         <div class="progress-track"><div id="progress"></div></div>
+        <div id="unsaved" class="notice" role="alert" hidden>
+          이 탭의 기록이 저장되지 않았습니다.
+          <button id="backup-now" type="button">기록 내보내기</button>
+        </div>
         <article id="question" class="question-card" tabindex="-1">
           <div class="question-meta">
             <span id="question-kind">수학 전체 · 혼합 출제</span
@@ -158,7 +162,7 @@
         <div class="storage-note">
           <strong>이 브라우저의 내 기록</strong>
           <p>
-            브라우저에 저장합니다. 오답 최대 200개, 기존 기록 자동 삭제 없음.
+            <span id="storage-label">브라우저에 저장합니다.</span> 오답 최대 200개, 기존 기록 자동 삭제 없음.
             갤러리에는 독립 완료 수·전체 수·갱신 시각만 공유합니다.
           </p>
           <details>

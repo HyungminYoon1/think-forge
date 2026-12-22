@@ -198,6 +198,7 @@ test("DOM double: real HTML IDs, blank/duplicate submission and normal next", as
   assert.equal(a.record(), null);
   assert.match(a.el("notice").textContent, /먼저/);
   a.answer(q.answer);
+  assert.doesNotMatch(a.el("notice").textContent, /먼저/);
   assert.equal(a.record().answered, 1);
   a.answer(q.answer);
   assert.equal(a.record().answered, 1);
@@ -403,6 +404,8 @@ test("DOM double: durable evidence reloads, private storage failure cannot publi
   a.seed(); a.answer(q.answer);
   assert.equal(a.store.has(PROGRESS_KEY), false);
   assert.match(a.el("notice").textContent, /저장할 수 없습니다/);
+  assert.equal(a.el("unsaved").hidden, false);
+  assert.match(a.el("storage-label").textContent, /저장하지 못/);
   assert.equal(a.el("next").hidden, false);
 });
 

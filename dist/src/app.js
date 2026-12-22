@@ -113,6 +113,10 @@ function topics() {
   $("topic").value = topic;
 }
 function stats() {
+  $("unsaved").hidden = !unsavedBase;
+  $("storage-label").textContent = unsavedBase
+    ? "이 탭의 기록을 저장하지 못했습니다. 닫기 전에 기록을 내보내세요."
+    : "브라우저에 저장합니다.";
   $("correct-count").textContent = session.correct;
   $("total-count").textContent = session.total;
   $("streak-count").textContent = session.streak;
@@ -389,7 +393,12 @@ function transferTask(question) {
   details.append(summary, prompt, solution);
   return details;
 }
+const emptyAnswerMessage = "정답을 먼저 입력하세요.";
+function clearAnswerNotice() {
+  if ($("notice").textContent === emptyAnswerMessage) announce("");
+}
 function show() {
+  clearAnswerNotice();
   answered = false;
   hintIndex = 0;
   aided = false;
@@ -473,9 +482,10 @@ function answer(value) {
     return;
   }
   if (value !== null && (!String(value).trim() || String(value).length > 80)) {
-    announce("정답을 먼저 입력하세요.");
+    announce(emptyAnswerMessage);
     return;
   }
+  clearAnswerNotice();
   answered = true;
   const correct =
     value !== null && answerMatches(String(value), current.answer);
@@ -689,6 +699,7 @@ function start(nextSeed = seed) {
   }
 }
 $("submit").onclick = () => answer($("answer").value);
+$("answer").oninput = clearAnswerNotice;
 $("answer").onkeydown = (e) => {
   if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229) answer($("answer").value);
 };
@@ -772,6 +783,7 @@ $("daily").onclick = () => {
   mode = "challenge";
   start("daily-" + new Date().toLocaleDateString("sv-SE"));
 };
+$("backup-now").onclick = () => $("export").click();
 $("export").onclick = () => {
   const url = URL.createObjectURL(
     new Blob(
