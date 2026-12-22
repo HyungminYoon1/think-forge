@@ -46,6 +46,10 @@ function readRecord() {
   return record;
 }
 let record = readRecord(), unsavedBase = null;
+function storageReadable() {
+  try { localStorage.getItem(KEY); return true; }
+  catch { return false; }
+}
 let subject = "math",
   topic = "math-mix",
   level = 4,
@@ -83,6 +87,11 @@ function changeRecord(edit) {
     stats();
   });
 }
+addEventListener("beforeunload", event => {
+  if (mode !== "challenge" || finished) return;
+  event.preventDefault();
+  event.returnValue = "";
+});
 addEventListener("storage", event => {
   if (!unsavedBase && (event.key === KEY || event.key === null)) {
     record = readRecord();
@@ -116,7 +125,8 @@ function stats() {
   $("unsaved").hidden = !unsavedBase;
   $("storage-label").textContent = unsavedBase
     ? "이 탭의 기록을 저장하지 못했습니다. 닫기 전에 기록을 내보내세요."
-    : "브라우저에 저장합니다.";
+    : storageReadable() ? "브라우저에 저장합니다."
+    : "저장 불가 · 이 탭에서만 유지됩니다. 권한을 확인하거나 기록을 내보내세요.";
   $("correct-count").textContent = session.correct;
   $("total-count").textContent = session.total;
   $("streak-count").textContent = session.streak;
@@ -670,7 +680,8 @@ function start(nextSeed = seed) {
     mode === "challenge" ? Date.now() + challengeMinutes(level) * 60000 : 0;
   $("difficulty").value = String(level);
   $("challenge-help").textContent =
-    `현재 단계 ${challengeMinutes(level)}분 · 종료 후 전체 풀이`;
+    `현재 단계 ${challengeMinutes(level)}분 · 종료 후 전체 풀이` +
+    (mode === "challenge" ? " · 새로고침하거나 나가면 시험이 종료됩니다." : "");
   document
     .querySelectorAll("[data-subject]")
     .forEach((b) =>
