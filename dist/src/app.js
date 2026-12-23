@@ -599,7 +599,9 @@ function finish(title) {
     "% · 누적 " +
     record.xp +
     " XP";
-  $("session-result").append(h, n, p);
+  const emptyReview = mode === "review" && !session.total;
+  $("session-result").append(h);
+  if (!emptyReview) $("session-result").append(n, p);
   if (mode === "challenge") {
     const count = document.createElement("p");
     count.textContent = `제출 ${submitted} · 건너뜀 ${session.total - submitted} · 미제출 ${10 - session.total}`;
@@ -649,8 +651,11 @@ function finish(title) {
     }
   }
   const button = document.createElement("button");
-  button.textContent = "새 문제로 다시 도전";
-  button.onclick = () => start(freshSeed());
+  button.textContent = emptyReview ? "학습 모드에서 새 문제 풀기" : "새 문제로 다시 도전";
+  button.onclick = () => {
+    if (emptyReview) mode = "learn";
+    start(freshSeed());
+  };
   $("session-result").append(button);
   $("session-result").hidden = false;
   $("question").hidden = true;
