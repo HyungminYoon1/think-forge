@@ -42,4 +42,28 @@ export const checks = {
       assert.equal(await progress(), expected);
     }
   },
+  async I04(page) {
+    await page.click("[data-mode=challenge]");
+    await page.click("#skip");
+    await page.click("#next");
+    await page.fill("#answer", "321");
+    const seed = await page.inputValue("#seed");
+    const prompts = [];
+    page.removeAllListeners("dialog");
+    page.on("dialog", dialog => {
+      prompts.push(dialog.message());
+      return prompts.length === 1 ? dialog.dismiss() : dialog.accept();
+    });
+    await page.click("#clear");
+    assert.match(prompts[0], /시험/);
+    assert.match(prompts[0], /답안/);
+    assert.match(prompts[0], /시간/);
+    assert.equal(await page.inputValue("#seed"), seed);
+    assert.equal(await page.inputValue("#answer"), "321");
+    assert.match(await page.innerText("#question-number"), /02/);
+    await page.click("#clear");
+    await page.waitForFunction(() => document.querySelector("#answer").value === "");
+    assert.equal(prompts.length, 2);
+    assert.match(await page.innerText("#question-number"), /01/);
+  },
 };
