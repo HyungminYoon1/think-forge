@@ -108,10 +108,10 @@ function persist({ summarize = false } = {}) {
     announce("학습 기록은 저장했지만 갤러리 요약을 갱신하지 못했습니다. 기록 내보내기는 사용할 수 있습니다.");
   return true;
 }
-function topics() {
+function topics(forSubject = subject, selectedTopic = topic) {
   $("topic").replaceChildren(
     ...Object.entries(TOPICS)
-      .filter(([, v]) => v.subject === subject)
+      .filter(([, v]) => v.subject === forSubject)
       .map(([id, v]) =>
         Object.assign(document.createElement("option"), {
           value: id,
@@ -119,7 +119,7 @@ function topics() {
         }),
       ),
   );
-  $("topic").value = topic;
+  $("topic").value = selectedTopic;
 }
 function stats() {
   $("unsaved").hidden = !unsavedBase;
@@ -407,6 +407,11 @@ const emptyAnswerMessage = "정답을 먼저 입력하세요.";
 function clearAnswerNotice() {
   if ($("notice").textContent === emptyAnswerMessage) announce("");
 }
+function updateProgress() {
+  const total = mode === "review" ? reviewQueue.length : mode === "challenge" ? 10 : 0;
+  $("progress").style.width = (total ? 100 * session.total / total : 0) + "%";
+}
+
 function show() {
   clearAnswerNotice();
   answered = false;
@@ -420,6 +425,11 @@ function show() {
       return;
     }
     current = replay(item);
+    const savedSubject = TOPICS[current.topic].subject;
+    topics(savedSubject, current.topic);
+    $("difficulty").value = String(current.level);
+    for (const button of document.querySelectorAll("[data-subject]"))
+      button.setAttribute("aria-pressed", String(button.dataset.subject === savedSubject));
   } else current = makeQuestion(topic, level, seed, index);
   renderReasoning();
   $("seed").value = current.seed;
@@ -477,12 +487,7 @@ function show() {
     mode === "challenge"
       ? "종료 후 정답과 풀이를 확인합니다."
       : "";
-  $("progress").style.width =
-    (mode === "challenge"
-      ? session.total * 10
-      : mode === "review"
-        ? (index / Math.max(1, reviewQueue.length)) * 100
-        : 0) + "%";
+  updateProgress();
   stats();
 }
 function answer(value) {
@@ -569,8 +574,7 @@ function answer(value) {
     if (task) $("transfer").append(task);
   }
   stats();
-  $("progress").style.width =
-    (mode === "challenge" ? session.total * 10 : 0) + "%";
+  updateProgress();
   if (mode === "challenge" && session.total >= 10)
     finish("10문제 도전을 마쳤습니다.");
 }
@@ -671,6 +675,7 @@ function updateChallengeClock(thisGeneration) {
     String(seconds % 60).padStart(2, "0");
   if (!seconds) finish("도전 시간이 끝났습니다.");
 }
+const seedHelp = $("seed-help").textContent;
 function start(nextSeed = seed) {
   const validatedSeed = cleanSeed(nextSeed);
   const thisGeneration = ++generation;
@@ -681,6 +686,16 @@ function start(nextSeed = seed) {
   finished = false;
   session = { total: 0, correct: 0, streak: 0, answers: [] };
   reviewQueue = record.mistakes.filter(validConfig);
+  const reviewing = mode === "review";
+  for (const control of document.querySelectorAll("[data-subject], #topic, #difficulty, #seed, #apply-seed"))
+    control.disabled = reviewing;
+  $("seed-help").textContent = reviewing
+    ? "복습은 오답을 저장한 당시의 과목·단계·코드를 사용합니다. 새 조건은 학습이나 시험에서 선택하세요."
+    : seedHelp;
+  $("new-session").textContent = reviewing ? "복습 다시 시작" : "새 문제로 시작";
+  topics();
+  $("seed").value = seed;
+  updateProgress();
   deadline =
     mode === "challenge" ? Date.now() + challengeMinutes(level) * 60000 : 0;
   $("difficulty").value = String(level);
@@ -761,7 +776,6 @@ document.querySelectorAll("[data-subject]").forEach(
       if (!canRestart()) return;
       subject = b.dataset.subject;
       topic = subject === "math" ? "math-mix" : "cs-mix";
-      topics();
       start(freshSeed());
     }),
 );
@@ -787,6 +801,7 @@ $("difficulty").onchange = () => {
 $("new-session").onclick = () => { if (canRestart()) start(freshSeed()); };
 $("seed-form").onsubmit = (event) => {
   event.preventDefault();
+  if (mode === "review") return;
   try {
     const next = cleanSeed($("seed").value);
     if (canRestart()) start(next);
@@ -876,13 +891,10 @@ tool(
     subject = TOPICS[topic].subject;
     level = input.difficulty;
     mode = "learn";
-    topics();
-    $("difficulty").value = String(level);
     start(next);
     return { topic, level, seed, question: current.title };
   },
 );
-topics();
 start();
 addEventListener("pagehide", event => {
   if (!event.persisted) clearInterval(timer);
