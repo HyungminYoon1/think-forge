@@ -88,7 +88,7 @@ function changeRecord(edit) {
   });
 }
 addEventListener("beforeunload", event => {
-  if (mode !== "challenge" || finished) return;
+  if (!unsavedBase && (mode !== "challenge" || finished)) return;
   event.preventDefault();
   event.returnValue = "";
 });
@@ -798,6 +798,10 @@ $("daily").onclick = () => {
   if (!canRestart()) return;
   mode = "challenge";
   start("daily-" + new Date().toLocaleDateString("sv-SE"));
+};
+$("retry-save").onclick = () => {
+  // Reuse the locked comparison with the original record before retrying.
+  if (unsavedBase) changeRecord(() => {});
 };
 $("backup-now").onclick = () => $("export").click();
 $("export").onclick = () => {

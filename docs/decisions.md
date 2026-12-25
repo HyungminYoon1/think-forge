@@ -140,3 +140,7 @@
 - 결과 수정: 시험에서 제출/건너뜀/미제출을 구분하고 제출 답 정답률은 실제 입력 답만 분모로 계산. 전체 점수는 정답/10. 건너뜀의 기존 오답·2 XP 규칙은 변경하지 않음.
 - 영향: app.js, index.html, styles.css, sources.js, content-license.html, test/audit.test.js, test/app.test.js, README.md, docs/review-improvements.md.
 - 후속 검토: 실제 화면·문구·모바일 및 교육 전문가 난도 평가. 이번 구현은 로컬 검사이며 commit/push/provisioning/다른 에이전트 생성 없음.
+
+## 2026-12-25 · 저장하지 못한 풀이의 이탈 보호
+
+시험 종료 여부만으로 이탈을 판단하면 일반 학습에서도 저장 실패 후 풀이를 잃을 수 있다. dist/src/app.js와 dist/index.html에서 기존 미저장 상태를 이탈 확인과 재저장 버튼에 연결했다. 새로운 복구 키를 만들지 않고 기존 잠금과 타 탭 변경 비교를 재사용한다. 재시도 뒤의 오답 수와 경험치, 시험 도중의 이탈 보호를 함께 확인한다.
