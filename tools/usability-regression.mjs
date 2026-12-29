@@ -2,6 +2,24 @@
 import assert from "node:assert/strict";
 
 export const checks = {
+  async J07(page) {
+    const prompts = [];
+    page.removeAllListeners("dialog");
+    page.on("dialog", d => { prompts.push(d.message()); return d.dismiss(); });
+    const seed = await page.inputValue("#seed");
+    const level = await page.inputValue("#difficulty");
+    await page.fill("#answer", "12345");
+    await page.selectOption("#difficulty", "2");
+    assert.equal(prompts.length, 1);
+    assert.equal(await page.inputValue("#difficulty"), level);
+    assert.equal(await page.inputValue("#seed"), seed);
+    assert.equal(await page.inputValue("#answer"), "12345");
+    page.removeAllListeners("dialog");
+    page.on("dialog", d => d.accept());
+    await page.selectOption("#difficulty", "2");
+    assert.equal(await page.inputValue("#difficulty"), "2");
+    assert.equal(await page.inputValue("#answer"), "");
+  },
   async H11(page) {
     await page.fill("#seed", "audit042");
     await page.click("#apply-seed");

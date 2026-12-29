@@ -762,8 +762,14 @@ $("reasoning-panel").ontoggle = () => {
   if ($("reasoning-panel").open) markAided();
 };
 function canRestart() {
-  if (mode !== "challenge" || finished) return true;
-  if (confirm("진행 중인 시험을 끝내고 새로 시작할까요? 작성 중인 답안과 남은 시험 시간은 복원할 수 없습니다.")) return true;
+  if (finished) return true;
+  const timed = mode === "challenge";
+  const draft = !answered && ($("answer").value.trim() || reasoningInputs.some(({input}) => input.value.trim()));
+  if (!timed && !draft) return true;
+  const message = timed
+    ? "진행 중인 시험을 끝내고 새로 시작할까요? 작성 중인 답안과 남은 시험 시간은 복원할 수 없습니다."
+    : "새 문제를 열면 작성 중인 답안과 풀이가 사라집니다. 계속할까요?";
+  if (confirm(message)) return true;
   $("difficulty").value = String(level);
   $("topic").value = topic;
   $("seed").value = seed;
