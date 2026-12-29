@@ -850,7 +850,10 @@ $("export").onclick = () => {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   announce("내 학습 기록을 내보냈습니다.");
 };
-$("clear").onclick = () => {
+$("clear").onclick = async () => {
+  let before;
+  try { before = localStorage.getItem(KEY); }
+  catch { announce("저장 상태를 확인하지 못해 삭제하지 않았습니다."); return; }
   if (
     confirm(
       "이 브라우저의 학습 기록과 오답을 삭제할까요? 내보낸 파일은 유지됩니다." +
@@ -859,7 +862,15 @@ $("clear").onclick = () => {
         : ""),
     )
   ) {
+    await new Promise(resolve => setTimeout(resolve, 0));
     withRecordLock(() => {
+      try {
+        if (localStorage.getItem(KEY) !== before) {
+          if (!unsavedBase) { record = readRecord(); stats(); }
+          announce("기록이 바뀌어 삭제를 취소했습니다. 최신 기록을 확인하고 필요하면 내보내기로 보관하세요.");
+          return;
+        }
+      } catch { announce("저장 상태를 확인하지 못해 삭제하지 않았습니다."); return; }
       const empty = blank();
       const stored = saveLocal(KEY, empty);
       const cleared = stored && clearProgress();

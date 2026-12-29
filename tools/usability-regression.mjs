@@ -2,6 +2,34 @@
 import assert from "node:assert/strict";
 
 export const checks = {
+  async K04(page) {
+    const key = "think-forge-v1";
+    const clear = page.locator("#clear");
+    const read = () => page.evaluate(k => JSON.parse(localStorage.getItem(k)), key);
+    const answer = async () => {
+      await page.fill("#answer","12345");
+      await page.click("#submit");
+    };
+    await answer();
+    await page.waitForFunction(k => JSON.parse(localStorage.getItem(k))?.answered===1,key);
+    const initial = await read();
+    await page.reload();
+    await answer();
+    await page.waitForFunction(k => JSON.parse(localStorage.getItem(k))?.answered===2,key);
+    const latest = await read();
+    await page.evaluate(([k,v]) => localStorage.setItem(k,JSON.stringify(v)),[key,initial]);
+    await page.reload();
+    await page.evaluate(([k,v]) => {
+      window.confirm = () => { localStorage.setItem(k,JSON.stringify(v)); return true; };
+    },[key,latest]);
+    await clear.click();
+    await page.waitForFunction(k => JSON.parse(localStorage.getItem(k))?.answered===0 ||
+      document.body.innerText.includes("기록이 바뀌어"),key);
+    assert.deepEqual(await read(),latest);
+    await page.evaluate(() => { window.confirm=()=>true; });
+    await clear.click();
+    await page.waitForFunction(k => JSON.parse(localStorage.getItem(k))?.answered===0,key);
+  },
   async J07(page) {
     const prompts = [];
     page.removeAllListeners("dialog");

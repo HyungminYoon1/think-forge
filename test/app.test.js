@@ -58,7 +58,7 @@ class Element {
     };
   }
   click() {
-    this.onclick?.();
+    return this.onclick?.();
   }
 }
 let nonce = 0;
@@ -112,7 +112,7 @@ async function app(t, saved) {
     return tick;
   });
   install("clearInterval", (id) => intervals.delete(id));
-  install("setTimeout", () => 0);
+  install("setTimeout", (done, delay) => delay === 0 ? queueMicrotask(done) : 0);
   install("confirm", () => true);
   const oldNow = Date.now,
     oldCreate = URL.createObjectURL;
@@ -385,7 +385,7 @@ test("DOM double: old XP does not invent achievements; runtime cap/export/own-on
   assert.equal(a.record().achievements.families.length, 1);
   a.el("export").click();
   assert.equal((await a.exported()).record.xp, 1e9);
-  a.el("clear").click();
+  await a.el("clear").click();
   assert.equal(a.record().xp, 0);
   const apps = JSON.parse(a.store.get(PROGRESS_KEY)).apps;
   assert.equal(Object.hasOwn(apps, "think-forge"), false);
@@ -538,12 +538,12 @@ test("edge: invalid code preserves answered feedback and exam timer; rapid next 
 test("edge: cancelled clear and denied clear preserve durable own and sibling bytes", async (t) => {
   const a = await app(t); a.topic("calculus"); a.seed(); a.answer("1296");
   const privateBefore = a.store.get("think-forge-v1"), summaryBefore = a.store.get(PROGRESS_KEY);
-  globalThis.confirm = () => false; a.el("clear").click();
+  globalThis.confirm = () => false; await a.el("clear").click();
   assert.equal(a.store.get("think-forge-v1"), privateBefore);
   assert.equal(a.store.get(PROGRESS_KEY), summaryBefore);
   globalThis.confirm = () => true;
   globalThis.localStorage.setItem = () => { throw Error("quota fixture"); };
-  a.el("clear").click();
+  await a.el("clear").click();
   assert.equal(a.store.get("think-forge-v1"), privateBefore);
   assert.equal(a.store.get(PROGRESS_KEY), summaryBefore);
   assert.match(a.el("notice").textContent, /일부 기록/);
