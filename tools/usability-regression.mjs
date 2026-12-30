@@ -2,6 +2,14 @@
 import assert from "node:assert/strict";
 
 export const checks = {
+  async U09(page) {
+    const guarded = () => page.evaluate(() => !dispatchEvent(new Event("beforeunload", {cancelable:true})));
+    assert.equal(await guarded(), false);
+    await page.fill("#answer","4729");
+    assert.equal(await guarded(), true);
+    await page.fill("#answer","  ");
+    assert.equal(await guarded(), false);
+  },
   async K04(page) {
     const key = "think-forge-v1";
     const clear = page.locator("#clear");

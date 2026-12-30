@@ -20,7 +20,7 @@ import {
 } from "./bank.js";
 import { reasoningCriteria, scoreReasoning } from "./reasoning.js";
 import { loadAchievements, recordAttempt, COMPLETION_TOTAL, EVIDENCE_LIMIT } from "./achievements.js";
-import { reportProgress, clearProgress } from "./progress.js";
+import {withProgressLock, reportProgress, clearProgress } from "./progress.js";
 import { TRANSFER } from "./transfer.js";
 const KEY = "think-forge-v1";
 const blank = () => ({
@@ -69,7 +69,7 @@ let subject = "math",
 let generation = 0;
 function withRecordLock(action) {
   const locks = globalThis.navigator?.locks;
-  return locks ? locks.request(KEY, action) : action();
+  return locks ? locks.request(KEY, () => withProgressLock(action)) : action();
 }
 
 // Apply one operation to the latest cumulative record. The exam session is tab-local.
@@ -88,7 +88,7 @@ function changeRecord(edit) {
   });
 }
 addEventListener("beforeunload", event => {
-  if (!unsavedBase && (mode !== "challenge" || finished)) return;
+  if (!unsavedBase && (finished || (mode !== "challenge" && !hasDraft()))) return;
   event.preventDefault();
   event.returnValue = "";
 });
@@ -761,11 +761,13 @@ function markQuestionAided(question) {
 $("reasoning-panel").ontoggle = () => {
   if ($("reasoning-panel").open) markAided();
 };
+function hasDraft() {
+  return !answered && ($("answer").value.trim() || reasoningInputs.some(({input}) => input.value.trim()));
+}
 function canRestart() {
   if (finished) return true;
   const timed = mode === "challenge";
-  const draft = !answered && ($("answer").value.trim() || reasoningInputs.some(({input}) => input.value.trim()));
-  if (!timed && !draft) return true;
+  if (!timed && !hasDraft()) return true;
   const message = timed
     ? "진행 중인 시험을 끝내고 새로 시작할까요? 작성 중인 답안과 남은 시험 시간은 복원할 수 없습니다."
     : "새 문제를 열면 작성 중인 답안과 풀이가 사라집니다. 계속할까요?";
